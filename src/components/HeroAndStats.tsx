@@ -212,7 +212,7 @@ export function HeroAndStats({
           className="lg:col-span-5 relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-100 min-h-[260px] lg:min-h-[340px]"
         >
           <img
-            src={HERO_CAMPUS_IMAGE}
+            src="/assets/halaman-undiksha.jpg"
             alt="Kawasan Kampus Tengah Universitas Pendidikan Ganesha di Singaraja"
             referrerPolicy="no-referrer"
             className="w-full h-full lg:h-full object-cover"
