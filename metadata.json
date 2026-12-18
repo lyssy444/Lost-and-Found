@@ -1,0 +1,6 @@
+{
+  "name": "Lost and Found UNDIKSHA",
+  "description": "Sistem Informasi Lost and Found di Lingkungan Universitas Pendidikan Ganesha (UNDIKSHA) untuk pelaporan, pencarian, dan pelacakan status barang hilang dan barang temuan.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

@@ -1,0 +1,312 @@
+{
+  "entities": {
+    "LostFoundItem": {
+      "title": "LostFoundItem",
+      "description": "Public campus lost and found report record without raw contact PII.",
+      "type": "object",
+      "properties": {
+        "id_barang": {
+          "type": "string",
+          "description": "Unique auto-generated report ID in LF-2026-xxx format.",
+          "pattern": "^LF-2026-[0-9]{3,6}$",
+          "minLength": 11,
+          "maxLength": 20
+        },
+        "jenis_laporan": {
+          "type": "string",
+          "description": "Report type: lost (hilang) or found (temuan).",
+          "enum": ["hilang", "temuan"]
+        },
+        "nama_barang": {
+          "type": "string",
+          "description": "Name or type of the reported item.",
+          "minLength": 2,
+          "maxLength": 100
+        },
+        "kategori": {
+          "type": "string",
+          "description": "Item category within campus environment.",
+          "enum": [
+            "Dompet & Identitas",
+            "Kunci",
+            "Elektronik & HP",
+            "Helm & Kendaraan",
+            "Alat Tulis & Buku",
+            "Tas & Aksesori",
+            "Lainnya"
+          ]
+        },
+        "deskripsi": {
+          "type": "string",
+          "description": "Detailed item characteristics, color, brand, and distinguishing marks.",
+          "minLength": 5,
+          "maxLength": 1000
+        },
+        "foto_url": {
+          "type": "string",
+          "description": "Item photo URL or compressed base64 data URI.",
+          "maxLength": 150000
+        },
+        "lokasi": {
+          "type": "string",
+          "description": "Campus location where the item was lost or found.",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "tanggal_laporan": {
+          "type": "string",
+          "description": "Incident or report date in YYYY-MM-DD format.",
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$",
+          "minLength": 10,
+          "maxLength": 10
+        },
+        "kontak_ringkas": {
+          "type": "string",
+          "description": "Masked contact preview displayed before authentication reveal.",
+          "minLength": 3,
+          "maxLength": 80
+        },
+        "status_barang": {
+          "type": "string",
+          "description": "Current handling status of the item.",
+          "enum": ["Belum Ditemukan", "Ditemukan", "Telah Dikembalikan"]
+        },
+        "lokasi_penyimpanan": {
+          "type": "string",
+          "description": "Current storage location such as Masih di Penemu or Pos Satpam.",
+          "minLength": 2,
+          "maxLength": 150
+        },
+        "visibility": {
+          "type": "string",
+          "description": "Public campus directory visibility marker.",
+          "enum": ["public"]
+        },
+        "reporterUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the UNDIKSHA user who created the report.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "reporterName": {
+          "type": "string",
+          "description": "Display name of the reporter.",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last-updated timestamp."
+        }
+      },
+      "required": [
+        "id_barang",
+        "jenis_laporan",
+        "nama_barang",
+        "kategori",
+        "deskripsi",
+        "foto_url",
+        "lokasi",
+        "tanggal_laporan",
+        "kontak_ringkas",
+        "status_barang",
+        "lokasi_penyimpanan",
+        "visibility",
+        "reporterUid",
+        "reporterName",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ItemContact": {
+      "title": "ItemContact",
+      "description": "Isolated PII contact information for a lost or found report, readable only by signed-in verified UNDIKSHA users.",
+      "type": "object",
+      "properties": {
+        "kontak": {
+          "type": "string",
+          "description": "Reporter or Pos Satpam contact number/WhatsApp/email.",
+          "minLength": 5,
+          "maxLength": 100
+        },
+        "catatan_kontak": {
+          "type": "string",
+          "description": "Optional note regarding best time or channel to contact.",
+          "maxLength": 200
+        },
+        "reporterUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the report owner.",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of contact record update."
+        }
+      },
+      "required": ["kontak", "catatan_kontak", "reporterUid", "updatedAt"]
+    },
+    "OwnershipClaim": {
+      "title": "OwnershipClaim",
+      "description": "Verified UNDIKSHA account ownership claim submitted for a found item.",
+      "type": "object",
+      "properties": {
+        "claimantUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "claimantName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "claimantEmail": {
+          "type": "string",
+          "format": "email",
+          "pattern": "^[a-zA-Z0-9._%+\\-]+@([a-zA-Z0-9\\-]+\\.)?undiksha\\.ac\\.id$",
+          "maxLength": 150
+        },
+        "nim_nip": {
+          "type": "string",
+          "description": "UNDIKSHA student ID (NIM) or staff ID (NIP).",
+          "minLength": 5,
+          "maxLength": 30
+        },
+        "fakultas_unit": {
+          "type": "string",
+          "description": "Faculty or campus unit of claimant.",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "bukti_kepemilikan": {
+          "type": "string",
+          "description": "Specific ownership proof known only to the real owner.",
+          "minLength": 10,
+          "maxLength": 600
+        },
+        "kontak_pengklaim": {
+          "type": "string",
+          "description": "Claimant active WhatsApp or phone number.",
+          "minLength": 5,
+          "maxLength": 100
+        },
+        "status_klaim": {
+          "type": "string",
+          "enum": ["Menunggu Verifikasi", "Disetujui", "Ditolak"]
+        },
+        "catatan_verifikasi": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "claimantUid",
+        "claimantName",
+        "claimantEmail",
+        "nim_nip",
+        "fakultas_unit",
+        "bukti_kepemilikan",
+        "kontak_pengklaim",
+        "status_klaim",
+        "catatan_verifikasi",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated UNDIKSHA user profile document.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "pattern": "^[a-zA-Z0-9._%+\\-]+@([a-zA-Z0-9\\-]+\\.)?undiksha\\.ac\\.id$",
+          "maxLength": 150
+        },
+        "photoURL": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "photoURL", "createdAt", "updatedAt"]
+    },
+    "MetaCounter": {
+      "title": "MetaCounter",
+      "description": "Atomic sequence counter for generating LF-2026-xxx report IDs.",
+      "type": "object",
+      "properties": {
+        "lastNumber": {
+          "type": "integer",
+          "description": "Last issued sequential report number."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["lastNumber", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/lost_found_items/{itemId}": {
+      "schema": { "$ref": "#/entities/LostFoundItem" },
+      "description": "Public campus lost and found items directory (contact PII excluded)."
+    },
+    "/lost_found_items/{itemId}/contact/{contactId}": {
+      "schema": { "$ref": "#/entities/ItemContact" },
+      "description": "Isolated contact info subcollection (info doc) accessible only to authenticated verified UNDIKSHA users."
+    },
+    "/lost_found_items/{itemId}/claims/{claimId}": {
+      "schema": { "$ref": "#/entities/OwnershipClaim" },
+      "description": "Ownership claims submitted by verified UNDIKSHA account holders, readable only by claimant, reporter, or admin."
+    },
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private UNDIKSHA user profile records restricted to document owner and admins."
+    },
+    "/admins/{adminId}": {
+      "schema": "AdminRecord",
+      "description": "Trusted administrator allowlist documents."
+    },
+    "/meta/{metaId}": {
+      "schema": { "$ref": "#/entities/MetaCounter" },
+      "description": "Report sequence counter and seed metadata."
+    }
+  }
+}

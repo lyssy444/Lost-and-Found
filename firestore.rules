@@ -1,0 +1,371 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- Primitive Helpers ---
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isUndikshaEmail(email) {
+      return email is string
+        && email.size() >= 14
+        && email.size() <= 150
+        && email.matches('^[a-zA-Z0-9._%+\\-]+@([a-zA-Z0-9\\-]+\\.)?undiksha\\.ac\\.id$');
+    }
+
+    function isUndikshaUser() {
+      return isVerifiedUser() && isUndikshaEmail(request.auth.token.email);
+    }
+
+    function isOwner(userId) {
+      return isUndikshaUser() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isUndikshaUser()
+        && (
+          request.auth.token.email == 'lyssya@student.undiksha.ac.id'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    // --- Validation Blueprints ---
+    function isValidLostFoundItem(data) {
+      return data.keys().hasAll([
+          'id_barang', 'jenis_laporan', 'nama_barang', 'kategori',
+          'deskripsi', 'foto_url', 'lokasi', 'tanggal_laporan',
+          'kontak_ringkas', 'status_barang', 'lokasi_penyimpanan',
+          'visibility', 'reporterUid', 'reporterName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id_barang', 'jenis_laporan', 'nama_barang', 'kategori',
+          'deskripsi', 'foto_url', 'lokasi', 'tanggal_laporan',
+          'kontak_ringkas', 'status_barang', 'lokasi_penyimpanan',
+          'visibility', 'reporterUid', 'reporterName', 'createdAt', 'updatedAt'
+        ])
+        && data.id_barang is string
+        && data.id_barang.size() >= 11 && data.id_barang.size() <= 20
+        && data.id_barang.matches('^LF-2026-[0-9]{3,6}$')
+        && data.jenis_laporan is string
+        && data.jenis_laporan in ['hilang', 'temuan']
+        && data.nama_barang is string
+        && data.nama_barang.size() >= 2 && data.nama_barang.size() <= 100
+        && data.kategori is string
+        && data.kategori in [
+          'Dompet & Identitas',
+          'Kunci',
+          'Elektronik & HP',
+          'Helm & Kendaraan',
+          'Alat Tulis & Buku',
+          'Tas & Aksesori',
+          'Lainnya'
+        ]
+        && data.deskripsi is string
+        && data.deskripsi.size() >= 5 && data.deskripsi.size() <= 1000
+        && data.foto_url is string
+        && data.foto_url.size() <= 150000
+        && (
+          data.foto_url == ''
+          || data.foto_url.matches('^https://.*$')
+          || data.foto_url.matches('^/src/assets/images/[a-zA-Z0-9_\\-]+\\.(jpg|jpeg|png|webp)$')
+          || data.foto_url.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$')
+        )
+        && data.lokasi is string
+        && data.lokasi.size() >= 2 && data.lokasi.size() <= 150
+        && data.tanggal_laporan is string
+        && data.tanggal_laporan.size() == 10
+        && data.tanggal_laporan.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.kontak_ringkas is string
+        && data.kontak_ringkas.size() >= 3 && data.kontak_ringkas.size() <= 80
+        && data.status_barang is string
+        && data.status_barang in ['Belum Ditemukan', 'Ditemukan', 'Telah Dikembalikan']
+        && data.lokasi_penyimpanan is string
+        && data.lokasi_penyimpanan.size() >= 2 && data.lokasi_penyimpanan.size() <= 150
+        && data.visibility == 'public'
+        && data.reporterUid is string
+        && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128
+        && data.reporterName is string
+        && data.reporterName.size() >= 1 && data.reporterName.size() <= 100
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidItemContact(data) {
+      return data.keys().hasAll(['kontak', 'catatan_kontak', 'reporterUid', 'updatedAt'])
+        && data.keys().hasOnly(['kontak', 'catatan_kontak', 'reporterUid', 'updatedAt'])
+        && data.kontak is string
+        && data.kontak.size() >= 5 && data.kontak.size() <= 100
+        && data.catatan_kontak is string
+        && data.catatan_kontak.size() <= 200
+        && data.reporterUid is string
+        && data.reporterUid.size() >= 1 && data.reporterUid.size() <= 128
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidOwnershipClaim(data) {
+      return data.keys().hasAll([
+          'claimantUid', 'claimantName', 'claimantEmail', 'nim_nip',
+          'fakultas_unit', 'bukti_kepemilikan', 'kontak_pengklaim',
+          'status_klaim', 'catatan_verifikasi', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'claimantUid', 'claimantName', 'claimantEmail', 'nim_nip',
+          'fakultas_unit', 'bukti_kepemilikan', 'kontak_pengklaim',
+          'status_klaim', 'catatan_verifikasi', 'createdAt', 'updatedAt'
+        ])
+        && data.claimantUid is string
+        && data.claimantUid.size() >= 1 && data.claimantUid.size() <= 128
+        && data.claimantName is string
+        && data.claimantName.size() >= 1 && data.claimantName.size() <= 100
+        && isUndikshaEmail(data.claimantEmail)
+        && data.nim_nip is string
+        && data.nim_nip.size() >= 5 && data.nim_nip.size() <= 30
+        && data.fakultas_unit is string
+        && data.fakultas_unit.size() >= 2 && data.fakultas_unit.size() <= 80
+        && data.bukti_kepemilikan is string
+        && data.bukti_kepemilikan.size() >= 10 && data.bukti_kepemilikan.size() <= 600
+        && data.kontak_pengklaim is string
+        && data.kontak_pengklaim.size() >= 5 && data.kontak_pengklaim.size() <= 100
+        && data.status_klaim is string
+        && data.status_klaim in ['Menunggu Verifikasi', 'Disetujui', 'Ditolak']
+        && data.catatan_verifikasi is string
+        && data.catatan_verifikasi.size() <= 300
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string
+        && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && isUndikshaEmail(data.email)
+        && data.photoURL is string
+        && data.photoURL.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReportSequence(data) {
+      return data.keys().hasAll(['lastNumber', 'updatedAt'])
+        && data.keys().hasOnly(['lastNumber', 'updatedAt'])
+        && data.lastNumber is int
+        && data.lastNumber >= 7
+        && data.lastNumber <= 999999
+        && data.updatedAt is timestamp;
+    }
+
+    // --- Collection Rules ---
+
+    // 1. Public Lost & Found Items Directory (no raw contact PII)
+    match /lost_found_items/{itemId} {
+      allow get: if isValidId(itemId) && (resource == null || existing().visibility == 'public');
+      allow list: if existing().visibility == 'public';
+
+      allow create: if isUndikshaUser()
+        && isValidId(itemId)
+        && isValidLostFoundItem(incoming())
+        && incoming().id_barang == itemId
+        && incoming().reporterUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/lost_found_items/$(itemId)/contact/info);
+
+      allow update: if isUndikshaUser()
+        && isValidId(itemId)
+        && isValidLostFoundItem(incoming())
+        && incoming().id_barang == existing().id_barang
+        && incoming().jenis_laporan == existing().jenis_laporan
+        && incoming().reporterUid == existing().reporterUid
+        && incoming().reporterName == existing().reporterName
+        && incoming().visibility == existing().visibility
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status_barang', 'lokasi_penyimpanan', 'deskripsi', 'lokasi', 'updatedAt'
+            ])
+          )
+          || (
+            existing().reporterUid == request.auth.uid
+            && existing().status_barang != 'Telah Dikembalikan'
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'status_barang', 'lokasi_penyimpanan', 'deskripsi', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isAdmin() && isValidId(itemId);
+
+      // Isolated PII Contact Subcollection (single-doc get only for verified UNDIKSHA users)
+      match /contact/{contactId} {
+        allow get: if isUndikshaUser()
+          && isValidId(itemId)
+          && contactId == 'info'
+          && exists(/databases/$(database)/documents/lost_found_items/$(itemId));
+        allow list: if false;
+
+        allow create: if isUndikshaUser()
+          && isValidId(itemId)
+          && contactId == 'info'
+          && isValidItemContact(incoming())
+          && incoming().reporterUid == request.auth.uid
+          && incoming().updatedAt == request.time
+          && existsAfter(/databases/$(database)/documents/lost_found_items/$(itemId));
+
+        allow update: if isUndikshaUser()
+          && isValidId(itemId)
+          && contactId == 'info'
+          && isValidItemContact(incoming())
+          && incoming().reporterUid == existing().reporterUid
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['kontak', 'catatan_kontak', 'updatedAt'])
+          && (
+            isAdmin()
+            || existing().reporterUid == request.auth.uid
+          );
+
+        allow delete: if isAdmin() && isValidId(itemId) && contactId == 'info';
+      }
+
+      // Ownership Claims Subcollection (strictly UNDIKSHA accounts only; one claim per user per item)
+      match /claims/{claimId} {
+        allow get: if isUndikshaUser()
+          && isValidId(itemId)
+          && isValidId(claimId)
+          && (
+            claimId == request.auth.uid
+            || get(/databases/$(database)/documents/lost_found_items/$(itemId)).data.reporterUid == request.auth.uid
+            || isAdmin()
+          );
+
+        allow list: if isUndikshaUser()
+          && isValidId(itemId)
+          && (
+            existing().claimantUid == request.auth.uid
+            || get(/databases/$(database)/documents/lost_found_items/$(itemId)).data.reporterUid == request.auth.uid
+            || isAdmin()
+          );
+
+        allow create: if isUndikshaUser()
+          && isValidId(itemId)
+          && isValidId(claimId)
+          && claimId == request.auth.uid
+          && isValidOwnershipClaim(incoming())
+          && incoming().claimantUid == request.auth.uid
+          && incoming().claimantEmail == request.auth.token.email
+          && incoming().status_klaim == 'Menunggu Verifikasi'
+          && incoming().catatan_verifikasi == ''
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/lost_found_items/$(itemId))
+          && get(/databases/$(database)/documents/lost_found_items/$(itemId)).data.jenis_laporan == 'temuan'
+          && get(/databases/$(database)/documents/lost_found_items/$(itemId)).data.status_barang != 'Telah Dikembalikan'
+          && get(/databases/$(database)/documents/lost_found_items/$(itemId)).data.reporterUid != request.auth.uid;
+
+        allow update: if isUndikshaUser()
+          && isValidId(itemId)
+          && isValidId(claimId)
+          && isValidOwnershipClaim(incoming())
+          && incoming().claimantUid == existing().claimantUid
+          && incoming().claimantName == existing().claimantName
+          && incoming().claimantEmail == existing().claimantEmail
+          && incoming().nim_nip == existing().nim_nip
+          && incoming().fakultas_unit == existing().fakultas_unit
+          && incoming().bukti_kepemilikan == existing().bukti_kepemilikan
+          && incoming().kontak_pengklaim == existing().kontak_pengklaim
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && incoming().diff(existing()).affectedKeys().hasOnly(['status_klaim', 'catatan_verifikasi', 'updatedAt'])
+          && (
+            isAdmin()
+            || (
+              existing().status_klaim == 'Menunggu Verifikasi'
+              && get(/databases/$(database)/documents/lost_found_items/$(itemId)).data.reporterUid == request.auth.uid
+            )
+          );
+
+        allow delete: if isAdmin() && isValidId(itemId) && isValidId(claimId);
+      }
+    }
+
+    // 2. Private User Profiles (UNDIKSHA only)
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == userId
+        && incoming().email == request.auth.token.email
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isOwner(userId)
+        && isValidId(userId)
+        && isValidUserProfile(incoming())
+        && incoming().uid == existing().uid
+        && incoming().email == existing().email
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // 3. Admins allowlist
+    match /admins/{adminId} {
+      allow get: if isOwner(adminId) || isAdmin();
+      allow list, create, update, delete: if false;
+    }
+
+    // 4. Meta Sequence Counter for LF-2026-xxx
+    match /meta/{metaId} {
+      allow get: if isValidId(metaId) && metaId == 'report_sequence';
+      allow list: if false;
+
+      allow create: if isUndikshaUser()
+        && isValidId(metaId)
+        && metaId == 'report_sequence'
+        && isValidReportSequence(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow update: if isUndikshaUser()
+        && isValidId(metaId)
+        && metaId == 'report_sequence'
+        && isValidReportSequence(incoming())
+        && incoming().lastNumber == existing().lastNumber + 1
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastNumber', 'updatedAt']);
+
+      allow delete: if false;
+    }
+  }
+}
